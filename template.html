@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astari Healthcare Leads</title>
+<meta name="description" content="72 healthcare business lead lists grouped into 14 niches, each a direct CSV download.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#lists">Skip to the lists</a>
+<header class="bar"><div class="container">
+  <a class="mark" href="./" aria-label="Astari Healthcare Leads, home">Astari Healthcare Leads</a>
+  <label class="find"><span class="visually-hidden">Search lists</span><input id="q" name="q" type="search" autocomplete="off" placeholder="Search, for example dental"></label>
+</div></header>
+<main class="container">
+  <div class="intro">
+    <h1>Healthcare leads by niche</h1>
+    <p class="lead">72 lists of clinics, practices and care providers. Pick a niche and download the CSV.</p>
+  </div>
+  <div class="work">
+    <nav class="niches" aria-label="Niches">
+{{NAV}}
+    </nav>
+    <div id="lists" tabindex="-1">
+      <p id="count" class="count" role="status">Showing 72 lists</p>
+{{SECTIONS}}
+      <div id="none" class="none" hidden><h2>No lists match that search</h2><p>Try a broader word, or see everything.</p><button type="button" class="btn" id="reset">Show all lists</button></div>
+    </div>
+  </div>
+</main>
+<footer><div class="container">
+  <dl>
+    <div><dt>In each file</dt><dd>Business name, phone, website, address, category, rating, reviews, opening hours and Google Maps link. No email addresses.</dd></div>
+    <div><dt>Counts</dt><dd>Approximate rows. The same business can appear in more than one list, so remove duplicates before outreach.</dd></div>
+    <div><dt>Large files</dt><dd>Excel opens up to 1,048,576 rows. Use a database or a script for bigger lists.</dd></div>
+    <div><dt>Source</dt><dd>Public Google Maps business listings. CSV files compiled and hosted by <a href="https://emtoss.com/leads">Emtoss</a>; grouped and checked by Astari.</dd></div>
+  </dl>
+</div></footer>
+<script>
+const q = document.getElementById('q'), tabs = [...document.querySelectorAll('[data-niche]')], groups = [...document.querySelectorAll('[data-group]')];
+let niche = '';
+function show(save = true) {
+  const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+  let total = 0;
+  for (const g of groups) {
+    let n = 0;
+    for (const r of g.querySelectorAll('[data-find]')) {
+      r.hidden = !((!niche || g.dataset.group === niche) && words.every(w => r.dataset.find.includes(w)));
+      if (!r.hidden) n++;
+    }
+    g.hidden = !n; total += n;
+  }
+  for (const t of tabs) t.setAttribute('aria-pressed', t.dataset.niche === niche);
+  document.getElementById('count').textContent = `Showing ${total} ${total === 1 ? 'list' : 'lists'}`;
+  document.getElementById('none').hidden = total > 0;
+  if (save) {
+    const p = new URLSearchParams();
+    if (niche) p.set('niche', niche);
+    if (q.value) p.set('q', q.value);
+    history.replaceState(null, '', p.size ? '?' + p : location.pathname);
+  }
+}
+for (const t of tabs) t.addEventListener('click', () => { niche = t.dataset.niche; show(); });
+q.addEventListener('input', () => show());
+document.getElementById('reset').addEventListener('click', () => { niche = ''; q.value = ''; show(); q.focus(); });
+const p = new URLSearchParams(location.search);
+niche = groups.some(g => g.dataset.group === p.get('niche')) ? p.get('niche') : '';
+q.value = p.get('q') || '';
+show(false);
+</script>
+</body>
+</html>

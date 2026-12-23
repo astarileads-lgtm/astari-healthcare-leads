@@ -29,12 +29,17 @@ def short(n): return f"{n/1e6:.1f}M" if n >= 1e6 else f"{n/1e3:.0f}K" if n >= 1e
 def size(b): return f"{b/1e9:.1f} GB" if b >= 1e9 else f"{b/1e6:.0f} MB"
 slug = lambda s: re.sub(r"[^a-z]+", "-", s.lower()).strip("-")
 e = html.escape
-nav, secs = ['<button type="button" data-niche="" aria-pressed="true"><span>All niches</span><span class="n">72</span></button>'], []
+top = max(rows(x) for x in L.values())
+def url(x): return f"https://drive.usercontent.google.com/download?id={x['id']}&amp;export=download&amp;confirm=t"
+nav, secs, cards = ['<button type="button" data-niche="" aria-pressed="true"><span>All niches</span><span class="n">72</span></button>'], [], []
 for g, v in G.items():
     items = sorted((i.split("|") for i in v.split(";")), key=lambda i: -rows(L[i[0]]))
     nav.append(f'<button type="button" data-niche="{slug(g)}" aria-pressed="false"><span>{e(g)}</span><span class="n">{len(items)}</span></button>')
-    tr = "".join(f'''<tr data-find="{e((n+" "+L[s]["name"]+" "+g).lower())}"><th scope="row">{e(n)}</th><td class="n">{short(rows(L[s]))}</td><td class="n">{size(L[s]["size"])}</td><td class="act"><a class="btn" href="https://drive.usercontent.google.com/download?id={L[s]["id"]}&amp;export=download&amp;confirm=t" rel="noreferrer" aria-label="Download {e(n)} CSV, {size(L[s]["size"])}">Download CSV</a></td></tr>''' for s, n in items)
+    tr = "".join(f'''<tr data-find="{e((n+" "+L[s]["name"]+" "+g).lower())}"><th scope="row">{e(n)}</th><td class="n">{short(rows(L[s]))}</td><td class="n">{size(L[s]["size"])}</td><td class="act"><a class="btn" href="{url(L[s])}" rel="noreferrer" aria-label="Download {e(n)} CSV, {size(L[s]["size"])}">Download CSV</a></td></tr>''' for s, n in items)
+    for s, n in items:
+        x, r = L[s], rows(L[s])
+        cards.append((n.lower(), f'''<li class="card" data-group="{slug(g)}" data-find="{e((n+" "+x["name"]+" "+g).lower())}" data-name="{e(n.lower())}" data-rows="{r}" data-size="{x["size"]}"><h2>{e(n)}</h2><p class="in">{e(g)}</p><p class="big"><span class="n">{short(r)}</span> rows</p><div class="track" aria-hidden="true"><span style="--w:{r/top:.4f}"></span></div><dl class="facts"><div><dt>With phone</dt><dd class="n">{x["phone"]}%</dd></div><div><dt>With website</dt><dd class="n">{x["web"]}%</dd></div><div><dt>File size</dt><dd class="n">{size(x["size"])}</dd></div></dl><a class="btn" href="{url(x)}" rel="noreferrer" aria-label="Download {e(n)} CSV, {size(x["size"])}">Download CSV</a></li>'''))
     secs.append(f'<section class="sheet" data-group="{slug(g)}" aria-labelledby="h-{slug(g)}"><h2 id="h-{slug(g)}">{e(g)}</h2><table><thead><tr><th scope="col">List</th><th scope="col" class="n">Rows</th><th scope="col" class="n">File size</th><th scope="col"><span class="visually-hidden">Download</span></th></tr></thead><tbody>{tr}</tbody></table></section>')
 t = (HERE/"template.html").read_text(encoding="utf-8")
-(HERE/"docs/index.html").write_text(t.replace("{{NAV}}", "\n".join(nav)).replace("{{SECTIONS}}", "\n".join(secs)), encoding="utf-8")
+(HERE/"docs/index.html").write_text(t.replace("{{NAV}}", "\n".join(nav)).replace("{{CARDS}}", "\n".join(c for _, c in sorted(cards))).replace("{{SECTIONS}}", "\n".join(secs)), encoding="utf-8")
 print("built", len(G), "niches,", len(placed), "lists")

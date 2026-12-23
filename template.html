@@ -19,16 +19,28 @@
 </div></header>
 <main class="container">
   <div class="intro">
-    <h1>Healthcare leads by niche</h1>
-    <p class="lead">72 lists of clinics, practices and care providers. Pick a niche and download the CSV.</p>
+    <h1>Healthcare lead lists</h1>
+    <p class="lead">72 lists of clinics, practices and care providers. Compare them, then download the CSV.</p>
   </div>
   <div class="work">
     <nav class="niches" aria-label="Niches">
 {{NAV}}
     </nav>
     <div id="lists" tabindex="-1">
-      <p id="count" class="count" role="status">Showing 72 lists</p>
+      <div class="tools">
+        <div class="views" role="group" aria-label="View">
+          <button type="button" data-view="cards" aria-pressed="true">Cards A-Z</button>
+          <button type="button" data-view="niche" aria-pressed="false">Tables by niche</button>
+        </div>
+        <p id="count" class="count" role="status">Showing 72 lists</p>
+        <label class="sort" id="sortbox">Sort <select id="sort" name="sort"><option value="name">A to Z</option><option value="most">Most rows</option><option value="least">Fewest rows</option><option value="size">Smallest file</option></select></label>
+      </div>
+      <ul id="cards" class="cards">
+{{CARDS}}
+      </ul>
+      <div id="tables" hidden>
 {{SECTIONS}}
+      </div>
       <div id="none" class="none" hidden><h2>No lists match that search</h2><p>Try a broader word, or see everything.</p><button type="button" class="btn" id="reset">Show all lists</button></div>
     </div>
   </div>
@@ -36,24 +48,33 @@
 <footer><div class="container">
   <dl>
     <div><dt>In each file</dt><dd>Business name, phone, website, address, category, rating, reviews, opening hours and Google Maps link. No email addresses.</dd></div>
-    <div><dt>Counts</dt><dd>Approximate rows. The same business can appear in more than one list, so remove duplicates before outreach.</dd></div>
+    <div><dt>Counts</dt><dd>Approximate rows. The same business can appear in more than one list, so remove duplicates before outreach. Phone and website shares come from a sample of about 450 to 800 rows per file.</dd></div>
     <div><dt>Large files</dt><dd>Excel opens up to 1,048,576 rows. Use a database or a script for bigger lists.</dd></div>
     <div><dt>Source</dt><dd>Public Google Maps business listings. CSV files compiled and hosted by <a href="https://emtoss.com/leads">Emtoss</a>; grouped and checked by Astari.</dd></div>
   </dl>
 </div></footer>
 <script>
-const q = document.getElementById('q'), tabs = [...document.querySelectorAll('[data-niche]')], groups = [...document.querySelectorAll('[data-group]')];
-let niche = '';
+const q = document.getElementById('q'), tabs = [...document.querySelectorAll('[data-niche]')], groups = [...document.querySelectorAll('section[data-group]')];
+const grid = document.getElementById('cards'), cards = [...grid.children], views = [...document.querySelectorAll('[data-view]')], sort = document.getElementById('sort');
+const order = { name: (a, b) => a.name.localeCompare(b.name), most: (a, b) => b.rows - a.rows, least: (a, b) => a.rows - b.rows, size: (a, b) => a.size - b.size };
+let niche = '', view = 'cards';
 function show(save = true) {
   const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const match = (el, group) => (!niche || group === niche) && words.every(w => el.dataset.find.includes(w));
   let total = 0;
+  for (const c of cards) { c.hidden = !match(c, c.dataset.group); if (!c.hidden) total++; }
+  grid.append(...cards.sort((a, b) => order[sort.value](a.dataset, b.dataset)));
+  grid.hidden = view !== 'cards';
+  document.getElementById('tables').hidden = view !== 'niche';
+  document.getElementById('sortbox').hidden = view !== 'cards';
+  for (const b of views) b.setAttribute('aria-pressed', b.dataset.view === view);
   for (const g of groups) {
     let n = 0;
     for (const r of g.querySelectorAll('[data-find]')) {
-      r.hidden = !((!niche || g.dataset.group === niche) && words.every(w => r.dataset.find.includes(w)));
+      r.hidden = !match(r, g.dataset.group);
       if (!r.hidden) n++;
     }
-    g.hidden = !n; total += n;
+    g.hidden = !n;
   }
   for (const t of tabs) t.setAttribute('aria-pressed', t.dataset.niche === niche);
   document.getElementById('count').textContent = `Showing ${total} ${total === 1 ? 'list' : 'lists'}`;
@@ -62,15 +83,21 @@ function show(save = true) {
     const p = new URLSearchParams();
     if (niche) p.set('niche', niche);
     if (q.value) p.set('q', q.value);
+    if (view !== 'cards') p.set('view', view);
+    if (sort.value !== 'name') p.set('sort', sort.value);
     history.replaceState(null, '', p.size ? '?' + p : location.pathname);
   }
 }
 for (const t of tabs) t.addEventListener('click', () => { niche = t.dataset.niche; show(); });
+for (const b of views) b.addEventListener('click', () => { view = b.dataset.view; show(); });
+sort.addEventListener('change', () => show());
 q.addEventListener('input', () => show());
 document.getElementById('reset').addEventListener('click', () => { niche = ''; q.value = ''; show(); q.focus(); });
 const p = new URLSearchParams(location.search);
 niche = groups.some(g => g.dataset.group === p.get('niche')) ? p.get('niche') : '';
 q.value = p.get('q') || '';
+if (p.get('view') === 'niche') view = 'niche';
+if (order[p.get('sort')]) sort.value = p.get('sort');
 show(false);
 </script>
 </body>

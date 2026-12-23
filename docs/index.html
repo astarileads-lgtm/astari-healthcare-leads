@@ -15,7 +15,7 @@
 <a class="skip" href="#lists">Skip to the lists</a>
 <header class="bar"><div class="container">
   <a class="mark" href="./" aria-label="Astari Healthcare Leads, home">Astari Healthcare Leads</a>
-  <label class="find"><span class="visually-hidden">Search lists</span><input id="q" name="q" type="search" autocomplete="off" placeholder="Search, for example dental"></label>
+  <div class="find"><label class="visually-hidden" for="q">Search lists</label><input id="q" name="q" type="search" autocomplete="off" placeholder="Search, for example dental" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hits"><ul id="hits" class="hits" role="listbox" aria-label="Suggestions" hidden></ul></div>
 </div></header>
 <main class="container">
   <div class="intro">
@@ -186,11 +186,99 @@ function show(save = true) {
     history.replaceState(null, '', p.size ? '?' + p : location.pathname);
   }
 }
-for (const t of tabs) t.addEventListener('click', () => { niche = t.dataset.niche; show(); });
-for (const b of views) b.addEventListener('click', () => { view = b.dataset.view; show(); });
-sort.addEventListener('change', () => show());
-q.addEventListener('input', () => show());
-document.getElementById('reset').addEventListener('click', () => { niche = ''; q.value = ''; show(); q.focus(); });
+// Motion: things already on screen glide to their new place, new ones rise in.
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const ease = 'cubic-bezier(0.16, 1, 0.3, 1)';
+const inView = r => r.height && r.bottom > 0 && r.top < innerHeight;
+const items = () => view === 'cards' ? cards : groups;
+function go(jump = true) {
+  const before = new Map(items().map(el => [el, el.getBoundingClientRect()]));
+  for (const el of items()) for (const a of el.getAnimations()) a.cancel();
+  show();
+  const lists = document.getElementById('lists');
+  if (jump && lists.getBoundingClientRect().top < 0) window.scrollTo({ top: lists.getBoundingClientRect().top + scrollY - 96, behavior: 'instant' });
+  pills();
+  if (calm.matches) return;
+  let i = 0;
+  for (const el of items()) {
+    const now = el.getBoundingClientRect(), old = before.get(el);
+    if (el.hidden || !inView(now)) continue;
+    if (old && inView(old)) {
+      const x = old.left - now.left, y = old.top - now.top;
+      if (x || y) el.animate([{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }], { duration: 420, easing: ease });
+    } else el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 25 * i, easing: ease, fill: 'backwards' });
+    i++;
+  }
+}
+function pills(move = true) {
+  for (const box of document.querySelectorAll('.niches, .views')) {
+    const pill = box.querySelector('.pill'), on = box.querySelector('[aria-pressed="true"]'), old = pill.getBoundingClientRect();
+    for (const a of pill.getAnimations()) a.cancel();
+    Object.assign(pill.style, { left: on.offsetLeft + 'px', top: on.offsetTop + 'px', width: on.offsetWidth + 'px', height: on.offsetHeight + 'px' });
+    const now = pill.getBoundingClientRect();
+    if (move && !calm.matches && old.width) pill.animate([{ transform: `translate(${old.left - now.left}px, ${old.top - now.top}px) scale(${old.width / now.width}, ${old.height / now.height})` }, { transform: 'none' }], { duration: 420, easing: ease });
+  }
+}
+for (const box of document.querySelectorAll('.niches, .views')) {
+  const pill = document.createElement('span');
+  pill.className = 'pill'; pill.setAttribute('aria-hidden', 'true'); box.prepend(pill);
+  new ResizeObserver(() => pills(false)).observe(box);
+}
+document.fonts.ready.then(() => pills(false));
+
+// Suggestions: matching niches first, then lists.
+const hits = document.getElementById('hits');
+const pool = [
+  ...tabs.filter(t => t.dataset.niche).map(t => { const s = t.firstElementChild, icon = s.firstElementChild.textContent; return { icon, text: s.textContent.slice(icon.length).trim(), note: t.lastElementChild.textContent + ' lists', niche: t.dataset.niche }; }),
+  ...cards.map(c => ({ icon: c.querySelector('.emoji').textContent, text: c.querySelector('h2').textContent, note: c.querySelector('.big').textContent })),
+];
+let found = [], active = -1;
+function close() { hits.hidden = true; active = -1; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); }
+function mark(i) {
+  active = i;
+  [...hits.children].forEach((li, n) => li.setAttribute('aria-selected', n === i));
+  q.setAttribute('aria-activedescendant', 'hit-' + i);
+}
+function pick(hit) {
+  if (hit.niche) { niche = hit.niche; q.value = ''; } else { niche = ''; q.value = hit.text; }
+  close(); go();
+}
+function suggest() {
+  const text = q.value.trim().toLowerCase(), wasOpen = !hits.hidden;
+  const at = o => { const i = o.text.toLowerCase().indexOf(text); return i === 0 ? 0 : o.text.toLowerCase()[i - 1] === ' ' ? 1 : 2; };
+  found = text ? pool.filter(o => o.text.toLowerCase().includes(text)).sort((a, b) => at(a) - at(b)).slice(0, 7) : [];
+  if (!found.length || (found.length === 1 && found[0].text.toLowerCase() === text)) return close();
+  hits.replaceChildren(...found.map((o, i) => {
+    const li = document.createElement('li'), name = document.createElement('span'), hit = document.createElement('mark'), icon = document.createElement('span'), note = document.createElement('span');
+    const s = o.text.toLowerCase().indexOf(text);
+    li.id = 'hit-' + i; li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+    icon.textContent = o.icon; icon.setAttribute('aria-hidden', 'true');
+    hit.textContent = o.text.slice(s, s + text.length);
+    name.append(o.text.slice(0, s), hit, o.text.slice(s + text.length)); name.className = 'name';
+    note.textContent = o.note; note.className = 'note';
+    li.append(icon, name, note);
+    li.addEventListener('pointerdown', e => { e.preventDefault(); pick(o); });
+    return li;
+  }));
+  active = -1; q.removeAttribute('aria-activedescendant');
+  hits.hidden = false; q.setAttribute('aria-expanded', 'true');
+  if (!wasOpen && !calm.matches) hits.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: ease });
+}
+for (const t of tabs) t.addEventListener('click', () => { niche = t.dataset.niche; q.value = ''; go(); });
+for (const b of views) b.addEventListener('click', () => { view = b.dataset.view; go(); });
+sort.addEventListener('change', () => go());
+q.addEventListener('input', () => { go(false); suggest(); });
+q.addEventListener('focus', () => suggest());
+q.addEventListener('blur', () => close());
+q.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !hits.hidden) { e.preventDefault(); close(); }
+  if (e.key === 'Enter') hits.children[active] ? pick(found[active]) : close();
+  if (!['ArrowDown', 'ArrowUp'].includes(e.key) || hits.hidden) return;
+  e.preventDefault();
+  const n = found.length;
+  mark(e.key === 'ArrowDown' ? (active + 1) % n : (active <= 0 ? n : active) - 1);
+});
+document.getElementById('reset').addEventListener('click', () => { niche = ''; q.value = ''; go(); q.focus(); });
 const p = new URLSearchParams(location.search);
 niche = groups.some(g => g.dataset.group === p.get('niche')) ? p.get('niche') : '';
 q.value = p.get('q') || '';
